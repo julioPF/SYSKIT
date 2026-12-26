@@ -1,6 +1,6 @@
 # syskit : architecture et modules
 
-Statut : validée. Étape 1 réalisée (voir § 10).
+Cible : macOS 14 Sonoma. Ce document décrit quoi coder, le code reste à écrire.
 
 ## 1. Intention
 
@@ -27,13 +27,21 @@ Usage supposé : auditer ses propres machines.
 
 | Contrainte | Conséquence |
 |---|---|
-| macOS 14 et plus, Apple Silicon et Intel | Les commandes propres à une puce sont choisies selon `uname -m` |
+| macOS 14 Sonoma d'abord, versions suivantes si possible | Voir « Particularités de Sonoma » ci-dessous |
+| Apple Silicon et Intel | Tester `sysctl -n hw.optional.arm64` : `uname -m` répond `x86_64` dans un terminal ouvert avec Rosetta |
 | Python n'est pas livré avec macOS | `/usr/bin/python3` n'est qu'un relais vers les Command Line Tools. syskit teste `xcode-select -p` avant de l'appeler, sinon macOS ouvre une fenêtre d'installation |
 | Le Python d'Apple peut être en 3.9 | Code compatible 3.9, bibliothèque standard seule, règles en JSON (pas de `tomllib`) |
 | Pas de commande `timeout` sur macOS | Le délai maximal est géré par une fonction zsh |
 | Certaines lectures exigent root, d'autres l'accès complet au disque | Ce sont deux droits distincts : le rapport dit lequel manque |
 | Homebrew refuse de tourner en root | Sous `sudo`, `brew` est lancé au nom de `$SUDO_USER` |
 | Lire Bureau, Documents ou Téléchargements ouvre une demande d'autorisation | Ces dossiers ne sont jamais parcourus |
+
+### Particularités de Sonoma
+
+- **Correctifs :** Apple ne corrige en général que les trois dernières versions de macOS. Sonoma en est probablement sorti : à vérifier sur le site d'Apple. Le module `updates` doit donc signaler une version de macOS qui n'est plus suivie, et pas seulement les mises à jour en attente.
+- **XProtect :** lire la version dans `/Library/Apple/System/Library/CoreServices/XProtect.bundle/Contents/Info.plist`. La commande `xprotect` n'arrive qu'avec macOS 15.
+- **`jq` n'est pas fourni :** lire le JSON avec Python.
+- **zsh 5.9** est fourni, avec les modules `zsh/datetime` et `zsh/zselect`, utiles pour le délai maximal.
 
 ## 3. Approches envisagées
 
@@ -93,10 +101,11 @@ SYSKIT/
 │   └── report/                # terminal.py, html.py, json.py, markdown.py
 ├── rules/                     # un JSON par module : gravité, seuils, conseils
 ├── tests/
+│   ├── fixtures/              # sorties de ton Mac, anonymisées
 │   ├── test_run_cmd.py        # exécution des commandes en zsh
 │   ├── test_core.py           # analyse Python
 │   └── test_command.py        # syskit complet, avec de fausses commandes macOS
-└── .github/workflows/ci.yml   # tests sur des runners macOS 15 et 26
+└── docs/ARCHITECTURE.md
 ```
 
 ## 5. Contrats entre les parties
@@ -144,7 +153,12 @@ La logique d'un contrôle est en Python. Sa gravité, ses seuils et ses textes s
 
 ## 6. Modules
 
-Les commandes marquées † devront être confirmées sur un vrai Mac, car leur sortie ou les droits exigés varient selon la version de macOS.
+Chaque module se compose de :
+- `collectors/<system|security>/<module>.zsh` : les appels à `run_cmd` ;
+- `syskit_core/parsers/<module>.py` : la lecture des sorties ;
+- pour la sécurité, `syskit_core/checks/<module>.py` et `rules/<module>.json`.
+
+Les commandes marquées † sont à essayer d'abord à la main sur ton Mac : leur sortie ou les droits exigés varient selon la version de macOS.
 
 ### Système (`syskit info`)
 
@@ -183,6 +197,67 @@ Les commandes marquées † devront être confirmées sur un vrai Mac, car leur 
 | `docker` | API exposée sur le réseau, conteneurs privilégiés, socket monté | `docker info`, `docker inspect`, uniquement si Docker tourne |
 | `vulns` | Failles connues des paquets pip et npm globaux ; paquets Homebrew en retard | `--online` seulement : API OSV.dev, `brew outdated` |
 
+### Contrôles à coder
+
+Gravités proposées, à ajuster dans `rules/`.
+
+| Identifiant | Échec si… | Gravité |
+|---|---|---|
+| INT-001 | SIP désactivé ou en configuration personnalisée | critique |
+| INT-002 | Gatekeeper désactivé | élevé |
+| INT-003 | Volume système non scellé | élevé |
+| INT-004 | Démarrage sécurisé réduit (élevé s'il est désactivé) | moyen |
+| ENC-001 | FileVault désactivé | critique |
+| ENC-002 | Sauvegarde Time Machine non chiffrée | moyen |
+| UPD-001 | Version de macOS qui n'est plus corrigée | élevé |
+| UPD-002 | Correctif de sécurité en attente | élevé |
+| UPD-003 | Mises à jour automatiques désactivées | moyen |
+| UPD-004 | Données XProtect anciennes | moyen |
+| ACC-001 | Connexion automatique active | élevé |
+| ACC-002 | Compte root activé | élevé |
+| ACC-003 | Pas de mot de passe demandé au réveil | élevé |
+| ACC-004 | Compte invité actif | faible |
+| ACC-005 | Plusieurs administrateurs | faible |
+| SUD-001 | Règle `NOPASSWD` | élevé |
+| SUD-002 | Fichier sudoers modifiable par un autre compte que root | critique |
+| SSH-001 | Connexion root autorisée | élevé |
+| SSH-002 | Connexion par mot de passe autorisée, service actif | élevé |
+| SSH-003 | `~/.ssh` ou clé privée lisible par d'autres | élevé |
+| SSH-004 | Clé privée sans phrase secrète | moyen |
+| FW-001 | Pare-feu désactivé | moyen |
+| FW-002 | Mode furtif désactivé | faible |
+| PORT-001 | Service en écoute sur toutes les interfaces | moyen |
+| SHR-001 | Partage d'écran ou gestion à distance actifs | moyen |
+| SHR-002 | Dossier partagé accessible aux invités | élevé |
+| PER-001 | Élément lancé au démarrage modifiable par tous | critique |
+| PER-002 | Élément lancé au démarrage non signé | moyen |
+| PER-003 | Élément dont le programme n'existe plus | faible |
+| EXT-001 | Extension noyau tierce chargée | moyen |
+| PRV-001 | Application non signée avec un accès sensible | élevé |
+| PRO-001 | Autorité racine ajoutée | élevé |
+| PRM-001 | Programme SUID root hors du système | élevé |
+| PRM-002 | Dossier du `PATH` modifiable par tous | élevé |
+| NET-001 | Proxy configuré ou `/etc/hosts` modifié | moyen |
+| NET-002 | Wi-Fi ouvert ou WEP | élevé |
+| SEC-001 | Clé ou jeton en clair | élevé |
+| DOC-001 | API Docker exposée sur le réseau | critique |
+| DOC-002 | Conteneur privilégié ou socket Docker monté | élevé |
+| VUL-001 | Paquet avec une faille connue | selon OSV |
+
+### Sorties déjà relevées
+
+Pour `integrity` et `os`, relevées sur macOS 15 et 26. À confirmer sur Sonoma.
+
+| Commande | Réponse |
+|---|---|
+| `csrutil status` | `System Integrity Protection status: disabled.` |
+| `csrutil authenticated-root status` | `Authenticated Root status: enabled` |
+| `spctl --status` | `assessments enabled` |
+| `system_profiler SPiBridgeDataType` (Apple Silicon) | `Secure Boot: Permissive Security` |
+| `nvram 94b73556-2197-4702-82a8-3e1337dafbfb:AppleSecureBootPolicy` (Intel) | `%02` maximal, `%01` moyen, `%00` aucun (d'après la documentation) ; `data was not found` et code 1 si la variable n'existe pas |
+| `sysctl -n kern.boottime` | `{ sec = 1798286035, usec = 0 } Sat Dec 26 11:53:55 2026` |
+| `sw_vers` | `ProductName:`, `ProductVersion:` et `BuildVersion:`, suivis de tabulations |
+
 **Limite de `vulns` :** la correspondance entre paquets Homebrew et CVE n'est pas fiable. La v1 signale donc les versions en retard, sans affirmer qu'elles sont vulnérables.
 
 ## 7. Commandes
@@ -208,7 +283,7 @@ Codes retour : `0` analyse terminée, `1` seuil `--fail-on` atteint, `2` erreur 
 Aperçu (exemple fictif) :
 
 ```
-syskit · macOS 15 · Apple Silicon · sans root
+syskit · macOS 14 · Apple Silicon · sans root
 
  CRITIQUE  INT-001  SIP est désactivé
            preuve   System Integrity Protection status: disabled.
@@ -249,12 +324,12 @@ Les analyses vont dans `~/Library/Application Support/syskit/scans/`. Elles déc
 
 - **Analyseurs et contrôles :** `unittest` sur des sorties enregistrées. Chaque contrôle couvre au moins réussite, échec et donnée absente.
 - **zsh :** `zsh -n` sur chaque fichier, tests de `run_cmd` (délai, échec, commande absente) avec de fausses commandes.
-- **Bout en bout :** `syskit scan` sur un runner macOS de GitHub Actions.
-- **À faire sur un vrai Mac :** les commandes †, l'accès complet au disque et le mode `sudo`. Un runner ne reflète pas un Mac personnel.
+- **Bout en bout :** de fausses commandes (`csrutil`, `sw_vers`…) placées en tête du `PATH` pendant les tests.
+- **Sur ton Mac :** les commandes †, l'accès complet au disque et le mode `sudo`. GitHub Actions ne propose plus de machine Sonoma.
 
 ## 10. Ordre de réalisation
 
-1. **Socle (fait) :** `syskit`, `lib/`, manifeste, modèles, rapport terminal, `doctor`, et deux modules pour valider la chaîne (`os`, `integrity`).
+1. **Socle :** `syskit`, `lib/`, manifeste, modèles, rapport terminal, `doctor`, et deux modules pour valider la chaîne (`os`, `integrity`).
 2. **Sécurité essentielle :** `encryption`, `updates`, `accounts`, `firewall`, `ssh`, `sudo`, `ports`, `sharing`.
 3. **Système :** les six modules restants.
 4. **Sécurité avancée :** `persistence`, `extensions`, `privacy`, `profiles`, `permissions`, `netconfig`, `secrets`, `docker`.
@@ -263,6 +338,6 @@ Les analyses vont dans `~/Library/Application Support/syskit/scans/`. Elles déc
 
 Chaque étape donne un outil utilisable.
 
-## 11. Laissé à la réalisation
+## 11. À décider en codant
 
-Les seuils exacts, les identifiants des contrôles, le style du rapport HTML et les expressions de détection des secrets.
+Les seuils exacts, le style du rapport HTML et les expressions de détection des secrets.
