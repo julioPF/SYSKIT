@@ -16,7 +16,7 @@ def result(module: str, id_: str, rule: dict, status: str, evidence: str,
            severity: Optional[str] = None, needs: Optional[str] = None) -> Finding:
     return Finding(
         id=id_, module=module, status=status, severity=severity or rule["severity"],
-        title=rule["title"], evidence=evidence, why=rule["why"], fix=rule["fix"], needs=needs,
+        title=rule["title_fail" if status == "fail" else "title"], evidence=evidence, why=rule["why"], fix=rule["fix"], needs=needs,
     )
 
 

@@ -113,6 +113,7 @@ class IntegrityTest(RawDirCase):
         finding = self.assertResult("INT-001", "fail", "critical", sip=SIP + "disabled.\n")
         self.assertIn("disabled", finding.evidence)
         self.assertIn("csrutil enable", finding.fix)
+        self.assertEqual(finding.title, "SIP est désactivé ou affaibli")
 
     def test_sip_custom(self):
         self.assertResult("INT-001", "fail", sip=SIP + "unknown (Custom Configuration).\n\n"
@@ -139,8 +140,12 @@ class IntegrityTest(RawDirCase):
                 self.assertResult("INT-004", status, severity, "x86_64", secureboot=NVRAM + value + "\n")
 
     def test_secure_boot_intel_without_t2_is_unknown(self):
-        self.record("integrity.secureboot", "", "nvram: Error getting variable", "failed", code="1")
-        self.assertEqual(self.check("x86_64")["INT-004"].status, "unknown")
+        # Réponse relevée sur macOS 15.8.
+        self.record("integrity.secureboot", "", "nvram: Error getting variable - '94b73556:AppleSecureBootPolicy': "
+                    "(iokit/common) data was not found\n", "failed", code="1")
+        finding = self.check("x86_64")["INT-004"]
+        self.assertEqual(finding.status, "unknown")
+        self.assertIn("puce T2", finding.evidence)
 
     def test_nothing_collected_is_unknown(self):
         self.assertEqual({f.status for f in self.check().values()}, {"unknown"})

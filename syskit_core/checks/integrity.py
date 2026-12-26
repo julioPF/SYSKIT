@@ -47,6 +47,9 @@ def _secure_boot(snapshot, rule, arch) -> Finding:
     pattern = _BOOT_INTEL if arch == "x86_64" else _BOOT_ARM
     match = re.search(pattern, capture.text) if capture.usable else None
     if not match:
+        if arch == "x86_64" and "data was not found" in capture.err:
+            return result(MODULE, "INT-004", rule, "unknown",
+                          "aucun niveau enregistré, sans doute un Mac Intel sans puce T2")
         return unknown(MODULE, "INT-004", rule, capture)
     level, evidence = match.group("level"), match.group(0)
     if level in _BOOT_FULL:

@@ -12,16 +12,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, macos-15, macos-26, macos-15-intel]
+        os: [macos-15, macos-26, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Tests avec le Python d'Apple
         run: |
           python="$(xcode-select -p)/usr/bin/python3"
           "$python" --version
-          "$python" -B -m unittest discover -s tests -t .
+          pids=()
+          for file in tests/test_*.py; do
+            "$python" -B -m unittest "tests.$(basename "$file" .py)" & pids+=($!)
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
       - name: syskit doctor
         run: ./syskit doctor
       - name: syskit scan

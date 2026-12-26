@@ -34,9 +34,9 @@
 
 **Produces:** `run_cmd <id> <none|root|fda> <délai s> <commande...>`, qui utilise `SYSKIT_RAW` (dossier), `SYSKIT_IS_ROOT` et `SYSKIT_HAS_FDA` (0 ou 1). Ligne écrite : `id⇥droit⇥statut⇥code⇥ms`, code `-` si la commande n'a pas été lancée. Les `id` ont la forme `<module>.<clé>`.
 
-- [ ] Tests : `ok` (sortie et code 0), `failed` (code 3 et stderr gardés), `missing`, `denied` pour root et fda, `timeout` en moins de 4 s avec un délai de 1 s sur `sleep 30`, arguments avec espaces transmis intacts. Les voir échouer.
-- [ ] Implémenter : lancement en arrière-plan avec `LC_ALL=C` et stdin fermé, attente par `zselect`, TERM puis KILL.
-- [ ] Tests verts, commit.
+- [x] Tests : `ok` (sortie et code 0), `failed` (code 3 et stderr gardés), `missing`, `denied` pour root et fda, `timeout` en moins de 4 s avec un délai de 1 s sur `sleep 30`, arguments avec espaces transmis intacts. Les voir échouer.
+- [x] Implémenter : lancement en arrière-plan avec `LC_ALL=C` et stdin fermé, attente par `zselect`, TERM puis KILL.
+- [x] Tests verts, commit.
 
 ### Tâche 2 : analyse en Python
 
@@ -57,8 +57,8 @@
 | INT-003 volume système scellé | high | `Authenticated Root status: enabled` | `disabled` |
 | INT-004 démarrage sécurisé | medium ; high si aucune protection | Full Security, `%02` | Reduced/Medium, `%01` ; Permissive/No, `%00` |
 
-- [ ] Tests : chaque contrôle en réussite, échec, donnée absente et sortie inconnue ; score (poids, plafond à 50, `None` sans contrôle effectué, jamais 100 avec un échec) ; `--fail-on` ; module qui plante, transformé en `unknown` ; caractères de contrôle neutralisés. Les voir échouer.
-- [ ] Implémenter, tests verts sous 3.9 et 3.13, commit.
+- [x] Tests : chaque contrôle en réussite, échec, donnée absente et sortie inconnue ; score (poids, plafond à 50, `None` sans contrôle effectué, jamais 100 avec un échec) ; `--fail-on` ; module qui plante, transformé en `unknown` ; caractères de contrôle neutralisés. Les voir échouer.
+- [x] Implémenter, tests verts sous 3.9 et 3.13, commit.
 
 ### Tâche 3 : commande `syskit`
 
@@ -66,13 +66,13 @@
 
 **Produces:** `syskit_main "$@"`. Chaque collecteur commence par `# desc:` et `# droits:`, lus par `syskit list`. `doctor` redéfinit `run_cmd` pour vérifier que les outils de chaque collecteur existent. `env_python_candidates` liste les Python possibles ; en root, seul celui d'Apple est accepté.
 
-- [ ] Tests avec de fausses commandes macOS : scan complet, `--only`, `--skip`, erreurs d'usage (code 2), hors macOS (code 3), Python absent (code 3), `--fail-on` (code 1), lien symbolique et chemin avec espaces, Ctrl-C. Les voir échouer.
-- [ ] Implémenter, tests verts, commit.
+- [x] Tests avec de fausses commandes macOS : scan complet, `--only`, `--skip`, erreurs d'usage (code 2), hors macOS (code 3), Python absent (code 3), `--fail-on` (code 1), lien symbolique et chemin avec espaces, Ctrl-C. Les voir échouer.
+- [x] Implémenter, tests verts, commit.
 
 ### Tâche 4 : vérification sur macOS
 
 **Files:** Create `.github/workflows/ci.yml`, `.gitignore` ; Modify `README.md`, spec
 
-- [ ] Workflow : tests, `doctor`, `scan` et sorties brutes des commandes d'`integrity`, sur runners macOS.
-- [ ] Lire les journaux, corriger les analyseurs d'après les vraies sorties, mettre la spec à jour.
-- [ ] README : installation, usage, limites. Commit et push.
+- [x] Workflow : tests, `doctor`, `scan` et sorties brutes des commandes d'`integrity`, sur runners macOS.
+- [x] Lire les journaux, corriger les analyseurs d'après les vraies sorties, mettre la spec à jour.
+- [x] README : installation, usage, limites. Commit et push.

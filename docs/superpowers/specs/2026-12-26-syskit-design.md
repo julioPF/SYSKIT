@@ -1,6 +1,6 @@
 # syskit : architecture et modules
 
-Statut : proposition, à valider avant d'écrire le code.
+Statut : validée. Étape 1 réalisée (voir § 10).
 
 ## 1. Intention
 
@@ -74,6 +74,7 @@ SYSKIT/
 ├── lib/
 │   ├── ui.zsh                 # couleurs, progression, messages
 │   ├── env.zsh                # version de macOS, puce, Python, root, utilisateur visé
+│   ├── main.zsh               # commandes et options
 │   └── run.zsh                # run_cmd : délai, code retour, manifeste
 ├── collectors/
 │   ├── system/                # un fichier par module, voir § 6
@@ -92,10 +93,10 @@ SYSKIT/
 │   └── report/                # terminal.py, html.py, json.py, markdown.py
 ├── rules/                     # un JSON par module : gravité, seuils, conseils
 ├── tests/
-│   ├── fixtures/              # sorties macOS anonymisées
-│   ├── python/
-│   └── zsh/
-└── .github/workflows/ci.yml   # tests sur un runner macOS
+│   ├── test_run_cmd.py        # exécution des commandes en zsh
+│   ├── test_core.py           # analyse Python
+│   └── test_command.py        # syskit complet, avec de fausses commandes macOS
+└── .github/workflows/ci.yml   # tests sur des runners macOS 15 et 26
 ```
 
 ## 5. Contrats entre les parties
@@ -106,9 +107,9 @@ Un collecteur ne fait qu'appeler `run_cmd` :
 
 ```zsh
 # run_cmd <id> <droit requis> <délai en s> <commande...>
-run_cmd filevault.status  none 10  fdesetup status
-run_cmd tcc.system        fda  10  sqlite3 -readonly "$TCC_DB" "$TCC_QUERY"
-run_cmd ssh.effective     root 10  sshd -T
+run_cmd encryption.filevault  none 10  fdesetup status
+run_cmd privacy.tcc           fda  10  sqlite3 -readonly "$TCC_DB" "$TCC_QUERY"
+run_cmd ssh.effective         root 10  sshd -T
 ```
 
 `run_cmd` écrit `raw/<id>.out`, `raw/<id>.err` et une ligne de `manifest.tsv` :
@@ -163,7 +164,7 @@ Les commandes marquées † devront être confirmées sur un vrai Mac, car leur 
 
 | Module | Contrôles | Sources principales |
 |---|---|---|
-| `integrity` | SIP actif, Gatekeeper actif, volume système scellé, niveau de démarrage sécurisé | `csrutil status`, `spctl --status`, `diskutil apfs list`, `bputil -d` † (root, Apple Silicon) |
+| `integrity` | SIP actif, Gatekeeper actif, volume système scellé, niveau de démarrage sécurisé | `csrutil status`, `csrutil authenticated-root status`, `spctl --status`, `system_profiler SPiBridgeDataType` (Apple Silicon), variable NVRAM `AppleSecureBootPolicy` (Intel avec puce T2) |
 | `encryption` | FileVault actif, sauvegardes Time Machine chiffrées | `fdesetup status`, `tmutil destinationinfo` † |
 | `updates` | Mises à jour automatiques actives, correctifs en attente, âge des données XProtect | `com.apple.SoftwareUpdate.plist`, `Info.plist` de XProtect † |
 | `accounts` | Connexion automatique, compte invité, nombre d'administrateurs, compte root actif, verrouillage de l'écran | `dscl`, préférences `loginwindow`, `sysadminctl -screenLock status` † |
@@ -253,7 +254,7 @@ Les analyses vont dans `~/Library/Application Support/syskit/scans/`. Elles déc
 
 ## 10. Ordre de réalisation
 
-1. **Socle :** `syskit`, `lib/`, manifeste, modèles, rapport terminal, `doctor`, et deux modules pour valider la chaîne (`os`, `integrity`).
+1. **Socle (fait) :** `syskit`, `lib/`, manifeste, modèles, rapport terminal, `doctor`, et deux modules pour valider la chaîne (`os`, `integrity`).
 2. **Sécurité essentielle :** `encryption`, `updates`, `accounts`, `firewall`, `ssh`, `sudo`, `ports`, `sharing`.
 3. **Système :** les six modules restants.
 4. **Sécurité avancée :** `persistence`, `extensions`, `privacy`, `profiles`, `permissions`, `netconfig`, `secrets`, `docker`.
